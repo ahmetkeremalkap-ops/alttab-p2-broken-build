@@ -3,7 +3,6 @@ export const TAX_RATE = 0.2
 export const DISCOUNT_THRESHOLD = 1000
 export const DISCOUNT_RATE = 0.1
 
-export const CURRENCY = 'TRY'
 export const DEFAULT_CUSTOMER_ID = 1
 
 export const CART_COOKIE = 'cart'
