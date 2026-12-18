@@ -4,6 +4,18 @@ import { calculateTotals } from '@/lib/totals'
 import { getValidCoupon } from './coupons'
 import type { CartLine } from '@/utils/cart_cookie'
 
+const MAX_QUANTITY = 99
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function validateCustomer(name: string, email: string) {
+  const fields: Record<string, string> = {}
+  if (!name) fields.name = 'Ad soyad zorunludur.'
+  else if (name.length > 100) fields.name = 'Ad soyad en fazla 100 karakter olabilir.'
+  if (!email) fields.email = 'E-posta zorunludur.'
+  else if (!EMAIL_RE.test(email) || email.length > 200) fields.email = 'Geçerli bir e-posta adresi girin.'
+  return fields
+}
+
 export type CreateOrderInput = {
   name?: string
   email?: string
@@ -19,8 +31,15 @@ export async function createOrder(input: CreateOrderInput) {
   if (!cart || cart.length === 0) {
     throw new AppError('EMPTY_CART', 'Sepetiniz boş.', 400)
   }
-  if (!email || !name) {
-    throw new AppError('INVALID_INPUT', 'Ad soyad ve e-posta zorunludur.', 400)
+  const fields = validateCustomer(name, email)
+  if (Object.keys(fields).length > 0) {
+    throw new AppError('INVALID_INPUT', 'Lütfen işaretli alanları düzeltin.', 400, { fields })
+  }
+  const badLine = cart.find((c) => !Number.isInteger(c.quantity) || c.quantity < 1 || c.quantity > MAX_QUANTITY)
+  if (badLine) {
+    throw new AppError('INVALID_QUANTITY', `Ürün adedi 1 ile ${MAX_QUANTITY} arasında olmalı.`, 400, {
+      productId: badLine.productId,
+    })
   }
 
   const products = await prisma.product.findMany({
