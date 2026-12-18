@@ -4,13 +4,13 @@ import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { createOrder } from '@/lib/services/orders'
 import { errorResponse } from '@/lib/errors'
-import { COUPON_COOKIE, CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import { COUPON_COOKIE, CUSTOMER_COOKIE } from '@/lib/config'
+import { getCurrentCustomerId } from '@/lib/customer'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const store = await cookies()
-  const customerId = Number(store.get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  const customerId = await getCurrentCustomerId()
   const orders = await prisma.order.findMany({
     where: { customerId },
     include: { items: true },

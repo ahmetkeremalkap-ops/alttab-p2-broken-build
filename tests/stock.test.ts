@@ -58,7 +58,7 @@ describe('stok yönetimi (#3)', () => {
     const order = await createOrder({ name: 'A', email: 'a@test.com', cart: [{ productId: p.id, quantity: 2 }] })
     expect(await stockOf(p.id)).toBe(3)
 
-    const cancelled = await cancelOrder(order.id)
+    const cancelled = await cancelOrder(order.id, order.customerId)
 
     expect(cancelled.status).toBe('CANCELLED')
     expect(await stockOf(p.id)).toBe(5)
@@ -68,8 +68,8 @@ describe('stok yönetimi (#3)', () => {
     const p = await makeProduct({ price: 10, stock: 5 })
     const order = await createOrder({ name: 'A', email: 'a@test.com', cart: [{ productId: p.id, quantity: 2 }] })
 
-    await cancelOrder(order.id)
-    await expect(cancelOrder(order.id)).rejects.toMatchObject({ code: 'ORDER_NOT_CANCELLABLE' })
+    await cancelOrder(order.id, order.customerId)
+    await expect(cancelOrder(order.id, order.customerId)).rejects.toMatchObject({ code: 'ORDER_NOT_CANCELLABLE' })
     expect(await stockOf(p.id)).toBe(5)
   })
 })

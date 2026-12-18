@@ -80,17 +80,29 @@ export async function createOrder(input: CreateOrderInput) {
   })
 }
 
+const NOT_CANCELLABLE_MESSAGES: Record<string, string> = {
+  CANCELLED: 'Bu sipariş zaten iptal edilmiş.',
+  SHIPPED: 'Kargoya verilmiş sipariş iptal edilemez.',
+}
+
 /**
- * Siparişi iptal eder ve stokları geri ekler. Yalnızca PENDING siparişler iptal edilebilir.
+ * Müşterinin kendi siparişini iptal eder ve stokları aynı transaction'da geri ekler.
+ * - Yalnızca PENDING (hazırlanıyor) siparişler iptal edilebilir
+ * - Başka müşterinin siparişi "bulunamadı" olarak döner (varlığı sızdırılmaz)
  */
-export async function cancelOrder(orderId: number) {
+export async function cancelOrder(orderId: number, customerId: number) {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } })
-    if (!order) {
+    if (!order || order.customerId !== customerId) {
       throw new AppError('ORDER_NOT_FOUND', 'Sipariş bulunamadı.', 404)
     }
     if (order.status !== 'PENDING') {
-      throw new AppError('ORDER_NOT_CANCELLABLE', 'Bu sipariş iptal edilemez.', 409, { status: order.status })
+      throw new AppError(
+        'ORDER_NOT_CANCELLABLE',
+        NOT_CANCELLABLE_MESSAGES[order.status] || 'Bu sipariş iptal edilemez.',
+        409,
+        { status: order.status },
+      )
     }
 
     // Eşzamanlı iki iptal isteğinde stok iki kez iade edilmesin
@@ -99,7 +111,7 @@ export async function cancelOrder(orderId: number) {
       data: { status: 'CANCELLED' },
     })
     if (updated.count === 0) {
-      throw new AppError('ORDER_NOT_CANCELLABLE', 'Bu sipariş iptal edilemez.', 409)
+      throw new AppError('ORDER_NOT_CANCELLABLE', NOT_CANCELLABLE_MESSAGES.CANCELLED, 409)
     }
 
     for (const item of order.items) {

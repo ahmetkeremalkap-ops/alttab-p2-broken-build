@@ -3,6 +3,8 @@ import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
 import { formatDate } from '@/helpers/date_helpers'
+import { getCurrentCustomerId } from '@/lib/customer'
+import CancelOrderButton from '@/components/cancel_order_button'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +14,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     where: { id: Number(id) },
     include: { items: { include: { product: true } }, customer: true },
   })
-  if (!order) notFound()
+  if (!order || order.customerId !== (await getCurrentCustomerId())) notFound()
 
   return (
     <div>
@@ -67,6 +69,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <span>{formatTL(order.total)}</span>
         </div>
       </div>
+      {order.status === 'PENDING' && <CancelOrderButton orderId={order.id} />}
     </div>
   )
 }
