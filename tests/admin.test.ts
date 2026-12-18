@@ -68,3 +68,24 @@ describe('admin yetkilendirme (#7)', () => {
     expect(Object.keys(config)).not.toContain('ADMIN_PASSWORD')
   })
 })
+
+describe('düşük stok uyarısı', () => {
+  it('oturum olmadan 401', async () => {
+    const { GET } = await import('@/app/api/admin/products/low-stock/route')
+    expect((await GET(get())).status).toBe(401)
+  })
+
+  it('eşik (5) ve altındaki ürünleri en az stoklu önce döner', async () => {
+    const { GET } = await import('@/app/api/admin/products/low-stock/route')
+    await makeProduct({ name: 'Bitti', price: 1, stock: 0 })
+    await makeProduct({ name: 'Sınırda', price: 1, stock: 5 })
+    await makeProduct({ name: 'Bol', price: 1, stock: 6 })
+    await makeProduct({ name: 'Az', price: 1, stock: 2 })
+
+    const cookie = `${ADMIN_COOKIE}=${createAdminToken()}`
+    const data = await (await GET(get(cookie))).json()
+
+    expect(data.threshold).toBe(5)
+    expect(data.products.map((p: any) => p.name)).toEqual(['Bitti', 'Az', 'Sınırda'])
+  })
+})

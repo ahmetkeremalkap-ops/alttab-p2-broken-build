@@ -7,6 +7,7 @@ export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null)
   const [pw, setPw] = useState('')
   const [products, setProducts] = useState<any[]>([])
+  const [lowStock, setLowStock] = useState<{ threshold: number; products: any[] }>({ threshold: 0, products: [] })
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
@@ -22,6 +23,8 @@ export default function AdminPage() {
     }
     setProducts(await res.json())
     setAuthed(true)
+    const low = await fetch('/api/admin/products/low-stock', { cache: 'no-store' })
+    if (low.ok) setLowStock(await low.json())
   }
 
   async function login(e: any) {
@@ -89,6 +92,12 @@ export default function AdminPage() {
       </div>
       {msg && <div className="alert ok">{msg}</div>}
       {err && <div className="alert err">{err}</div>}
+      {lowStock.products.length > 0 && (
+        <div className="alert err" role="alert">
+          <strong>Düşük stok uyarısı</strong> ({lowStock.threshold} adet ve altı):{' '}
+          {lowStock.products.map((p) => `${p.name} (${p.stock})`).join(', ')}
+        </div>
+      )}
       <table>
         <thead>
           <tr>
@@ -101,7 +110,7 @@ export default function AdminPage() {
         </thead>
         <tbody>
           {products.map((p) => (
-            <tr key={p.id}>
+            <tr key={p.id} style={lowStock.products.some((l) => l.id === p.id) ? { background: '#fff4e5' } : undefined}>
               <td>{p.id}</td>
               <td>{p.name}</td>
               <td>{p.category}</td>

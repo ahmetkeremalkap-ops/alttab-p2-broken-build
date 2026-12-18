@@ -27,3 +27,11 @@ export async function listCategories(): Promise<string[]> {
   })
   return rows.map((r) => r.category)
 }
+
+/** Stoğu eşik değerin altına inmiş (eşik dahil) ürünler, en az stoklu önce. */
+export async function listLowStock(threshold: number) {
+  return prisma.product.findMany({
+    where: { stock: { lte: threshold } },
+    orderBy: [{ stock: 'asc' }, { name: 'asc' }],
+  })
+}
