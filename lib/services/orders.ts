@@ -32,40 +32,78 @@ export async function createOrder(input: CreateOrderInput) {
         productId: c.productId,
       })
     }
-    if (p.stock < c.quantity) {
-      throw new AppError('OUT_OF_STOCK', `"${p.name}" için yeterli stok yok (stokta ${p.stock} adet).`, 409, {
-        productId: p.id,
-        available: p.stock,
-      })
-    }
-    return { productId: p.id, price: p.price, quantity: c.quantity, currentStock: p.stock }
-  })
-
-  const customer = await prisma.customer.upsert({
-    where: { email },
-    update: {},
-    create: { email, full_name: name },
+    return { productId: p.id, name: p.name, price: p.price, quantity: c.quantity }
   })
 
   const totals = calculateTotals(lines)
 
-  const order = await prisma.order.create({
-    data: {
-      customerId: customer.id,
-      status: 'PENDING',
-      ...totals,
-      items: {
-        create: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.price })),
-      },
-    },
-  })
+  // Stok düşümü ve sipariş kaydı tek transaction'da.
+  // Stok kontrolü ayrı bir okuma ile değil, koşullu UPDATE ile yapılır
+  // (WHERE stock >= adet): eşzamanlı iki sipariş aynı stoğu satamaz.
+  return prisma.$transaction(async (tx) => {
+    for (const l of lines) {
+      const res = await tx.product.updateMany({
+        where: { id: l.productId, stock: { gte: l.quantity } },
+        data: { stock: { decrement: l.quantity } },
+      })
+      if (res.count === 0) {
+        const current = await tx.product.findUnique({ where: { id: l.productId } })
+        const available = current?.stock ?? 0
+        throw new AppError('OUT_OF_STOCK', `"${l.name}" için yeterli stok yok (stokta ${available} adet).`, 409, {
+          productId: l.productId,
+          available,
+        })
+      }
+    }
 
-  for (const l of lines) {
-    await prisma.product.update({
-      where: { id: l.productId },
-      data: { stock: l.currentStock - l.quantity },
+    const customer = await tx.customer.upsert({
+      where: { email },
+      update: {},
+      create: { email, full_name: name },
     })
-  }
 
-  return order
+    return tx.order.create({
+      data: {
+        customerId: customer.id,
+        status: 'PENDING',
+        ...totals,
+        items: {
+          create: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.price })),
+        },
+      },
+    })
+  })
+}
+
+/**
+ * Siparişi iptal eder ve stokları geri ekler. Yalnızca PENDING siparişler iptal edilebilir.
+ */
+export async function cancelOrder(orderId: number) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } })
+    if (!order) {
+      throw new AppError('ORDER_NOT_FOUND', 'Sipariş bulunamadı.', 404)
+    }
+    if (order.status !== 'PENDING') {
+      throw new AppError('ORDER_NOT_CANCELLABLE', 'Bu sipariş iptal edilemez.', 409, { status: order.status })
+    }
+
+    // Eşzamanlı iki iptal isteğinde stok iki kez iade edilmesin
+    const updated = await tx.order.updateMany({
+      where: { id: orderId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    })
+    if (updated.count === 0) {
+      throw new AppError('ORDER_NOT_CANCELLABLE', 'Bu sipariş iptal edilemez.', 409)
+    }
+
+    for (const item of order.items) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } },
+      })
+    }
+
+    return tx.order.findUnique({ where: { id: orderId } })
+  })
 }

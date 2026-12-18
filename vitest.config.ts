@@ -9,7 +9,7 @@ export default defineConfig({
     // Testler aynı SQLite dosyasını paylaşıyor; dosyalar sırayla koşmalı.
     fileParallelism: false,
     env: {
-      DATABASE_URL: 'file:./test.db',
+      DATABASE_URL: 'file:./test.db?connection_limit=1',
     },
     typecheck: {
       enabled: true,

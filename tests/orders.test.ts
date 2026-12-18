@@ -60,7 +60,7 @@ describe('POST /api/orders - hata yanıtları (#8)', () => {
   it('beklenmeyen hatada 500 döner, asla boş başarılı yanıt dönmez', async () => {
     const p = await makeProduct({ price: 100, stock: 10 })
     cookieJar.set('cart', JSON.stringify([{ productId: p.id, quantity: 1 }]))
-    const spy = vi.spyOn(prisma.order, 'create').mockRejectedValueOnce(new Error('disk dolu'))
+    const spy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('disk dolu'))
     const errLog = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const res = await createOrderRoute(orderRequest({ name: 'A', email: 'a@test.com' }))
