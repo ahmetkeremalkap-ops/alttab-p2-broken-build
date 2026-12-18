@@ -29,13 +29,13 @@ export default function CheckoutPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, email }),
     })
-    const data = await res.json()
-    if (res.ok) {
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && data.id) {
       setStatus('done')
       setTimeout(() => router.push('/orders'), 1500)
     } else {
       setStatus('idle')
-      alert(data.error || 'Bir hata oluştu')
+      alert(data.error?.message || 'Siparişiniz oluşturulamadı.')
     }
   }
 
