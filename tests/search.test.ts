@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { resetDb, makeProduct, prisma } from './helpers/db'
 import { GET as searchRoute } from '@/app/api/search/route'
+import { GET as categoriesRoute } from '@/app/api/categories/route'
 
-async function search(q: string) {
-  const res = await searchRoute(new Request('http://test/api/search?q=' + encodeURIComponent(q)))
+async function search(q: string, category?: string) {
+  const params = new URLSearchParams({ q })
+  if (category !== undefined) params.set('category', category)
+  const res = await searchRoute(new Request('http://test/api/search?' + params.toString()))
   return res.json()
 }
 
@@ -41,6 +44,26 @@ describe('GET /api/search', () => {
     it('tırnak içeren masum arama hata vermez', async () => {
       const res = await searchRoute(new Request("http://test/api/search?q=O'Reilly"))
       expect(res.status).toBe(200)
+    })
+  })
+
+  describe('kategori filtresi', () => {
+    it('yalnızca seçilen kategorideki ürünleri döner', async () => {
+      const rows = await search('', 'mutfak')
+      expect(rows.map((p: any) => p.name).sort()).toEqual(['Espresso Makinesi', 'French Press'])
+    })
+
+    it('metin ve kategori birlikte uygulanır', async () => {
+      expect((await search('klavye', 'mutfak'))).toEqual([])
+      expect((await search('klavye', 'elektronik')).map((p: any) => p.name)).toEqual(['Mekanik Klavye'])
+    })
+
+    it('kategori parametresi üzerinden de injection yapılamaz', async () => {
+      expect(await search('', "mutfak' OR '1'='1")).toEqual([])
+    })
+
+    it('kategori listesi tekrarsız ve sıralı döner', async () => {
+      expect(await (await categoriesRoute()).json()).toEqual(['elektronik', 'mutfak'])
     })
   })
 })
