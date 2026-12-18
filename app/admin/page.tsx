@@ -1,59 +1,72 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ADMIN_PASSWORD } from '@/lib/config'
 import { formatTL } from '@/utils/money'
 
 export default function AdminPage() {
-  const [authed, setAuthed] = useState(false)
+  const [authed, setAuthed] = useState<boolean | null>(null)
   const [pw, setPw] = useState('')
   const [products, setProducts] = useState<any[]>([])
   const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
 
   useEffect(() => {
-    if (sessionStorage.getItem('admin') === '1') setAuthed(true)
+    load()
   }, [])
-
-  useEffect(() => {
-    if (authed) load()
-  }, [authed])
 
   async function load() {
     const res = await fetch('/api/admin/products', { cache: 'no-store' })
+    if (res.status === 401) {
+      setAuthed(false)
+      return
+    }
     setProducts(await res.json())
+    setAuthed(true)
   }
 
-  function login(e: any) {
+  async function login(e: any) {
     e.preventDefault()
-    if (pw === ADMIN_PASSWORD) {
-      sessionStorage.setItem('admin', '1')
-      setAuthed(true)
+    setErr('')
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw }),
+    })
+    if (res.ok) {
+      setPw('')
+      load()
     } else {
-      setMsg('Hatalı şifre')
+      const data = await res.json().catch(() => ({}))
+      setErr(data.error?.message || 'Giriş yapılamadı')
     }
   }
 
-  async function saveStock(p: any) {
-    await fetch('/api/admin/stock', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId: p.id, stock: p.stock }),
-    })
-    setMsg(p.name + ' stoğu güncellendi')
+  async function logout() {
+    await fetch('/api/admin/logout', { method: 'POST' })
+    setAuthed(false)
+    setProducts([])
   }
 
-  async function savePrice(p: any) {
-    await fetch('/api/admin/products', {
-      method: 'PUT',
+  async function send(url: string, method: string, body: any, okMsg: string) {
+    setMsg('')
+    setErr('')
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: p.id, price: p.price }),
+      body: JSON.stringify(body),
     })
-    setMsg(p.name + ' fiyatı güncellendi')
+    if (res.status === 401) return setAuthed(false)
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return setErr(data.error?.message || 'Kaydedilemedi')
+    setMsg(okMsg)
+    load()
   }
 
   function setField(id: number, field: string, value: any) {
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, [field]: value } : p)))
   }
+
+  if (authed === null) return <p className="muted">Yükleniyor...</p>
 
   if (!authed) {
     return (
@@ -61,15 +74,21 @@ export default function AdminPage() {
         <h2>Yönetici girişi</h2>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Şifre" />{' '}
         <button type="submit">Giriş</button>
-        {msg && <p className="alert err">{msg}</p>}
+        {err && <p className="alert err">{err}</p>}
       </form>
     )
   }
 
   return (
     <div>
-      <h1>Ürün / Stok Yönetimi</h1>
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        <h1 style={{ marginRight: 'auto' }}>Ürün / Stok Yönetimi</h1>
+        <button className="secondary" onClick={logout}>
+          Çıkış
+        </button>
+      </div>
       {msg && <div className="alert ok">{msg}</div>}
+      {err && <div className="alert err">{err}</div>}
       <table>
         <thead>
           <tr>
@@ -94,7 +113,10 @@ export default function AdminPage() {
                   onChange={(e) => setField(p.id, 'price', e.target.value)}
                   style={{ width: 100 }}
                 />{' '}
-                <button className="secondary" onClick={() => savePrice(p)}>
+                <button
+                  className="secondary"
+                  onClick={() => send('/api/admin/products', 'PUT', { id: p.id, price: p.price }, p.name + ' fiyatı güncellendi')}
+                >
                   Kaydet
                 </button>
                 <div className="muted">{formatTL(Number(p.price))}</div>
@@ -106,7 +128,12 @@ export default function AdminPage() {
                   onChange={(e) => setField(p.id, 'stock', e.target.value)}
                   style={{ width: 80 }}
                 />{' '}
-                <button className="secondary" onClick={() => saveStock(p)}>
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    send('/api/admin/stock', 'POST', { productId: p.id, stock: p.stock }, p.name + ' stoğu güncellendi')
+                  }
+                >
                   Kaydet
                 </button>
               </td>

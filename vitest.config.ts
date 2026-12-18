@@ -10,6 +10,8 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       DATABASE_URL: 'file:./test.db?connection_limit=1',
+      ADMIN_PASSWORD: 'test-admin-sifresi',
+      ADMIN_SECRET: 'test-secret-0123456789abcdef',
     },
     typecheck: {
       enabled: true,
