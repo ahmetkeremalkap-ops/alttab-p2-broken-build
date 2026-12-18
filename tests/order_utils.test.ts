@@ -12,15 +12,23 @@ describe('computeOrderTotals', () => {
     expect(t.total).toBe(300)
   })
 
-  it('1000 TL lik siparişte indirim uygulanmaz', () => {
+  // Eski test "1000 TL de indirim uygulanmaz" diyordu: hatalı davranışı doğru
+  // sanıp sabitlemişti. İş kuralı "1000 TL ve üzeri".
+  it('tam 1000 TL lik siparişte %10 indirim uygulanır', () => {
     const t = computeOrderTotals([{ price: 1000, quantity: 1 }])
-    expect(t.discount).toBe(0)
-    expect(t.total).toBe(1200)
+    expect(t).toEqual({ subtotal: 1000, discount: 100, tax: 180, total: 1080 })
   })
 
-  it('1000 TL üzeri siparişte %10 indirim uygulanır', () => {
+  it('999,99 TL de indirim uygulanmaz', () => {
+    const t = computeOrderTotals([{ price: 999.99, quantity: 1 }])
+    expect(t.discount).toBe(0)
+    expect(t.total).toBe(1199.99)
+  })
+
+  it('indirim KDV den önce uygulanır; KDV indirimli tutardan hesaplanır', () => {
     const t = computeOrderTotals([{ price: 1500, quantity: 1 }])
-    expect(t.discount).toBe(180)
+    expect(t.discount).toBe(150)
+    expect(t.tax).toBe(270)
     expect(t.total).toBe(1620)
   })
 })

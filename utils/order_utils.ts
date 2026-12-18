@@ -20,14 +20,11 @@ export function computeOrderTotals(lines: OrderLine[]): OrderTotals {
     subtotal += l.price * l.quantity
   })
 
-  const tax = subtotal * TAX_RATE
-  let total = subtotal + tax
-
-  let discount = 0
-  if (subtotal > DISCOUNT_THRESHOLD) {
-    discount = total * DISCOUNT_RATE
-    total = total - discount
-  }
+  // İş kuralı: ara toplam 1000 TL ve ÜZERİ ise %10 indirim.
+  // İndirim KDV'den ÖNCE uygulanır; KDV indirimli tutar üzerinden hesaplanır.
+  const discount = subtotal >= DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0
+  const tax = (subtotal - discount) * TAX_RATE
+  const total = subtotal - discount + tax
 
   return {
     subtotal: round2(subtotal),
