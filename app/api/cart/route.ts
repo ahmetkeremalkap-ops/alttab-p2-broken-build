@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { addToCart } from '@/utils/cart_cookie'
+import { calculateTotals } from '@/lib/totals'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +12,8 @@ export async function GET() {
   const items = lines
     .map((l) => ({ ...l, product: products.find((p) => p.id === l.productId) }))
     .filter((x) => x.product)
-  return NextResponse.json({ items })
+  const totals = calculateTotals(items.map((i) => ({ price: i.product.price, quantity: i.quantity })))
+  return NextResponse.json({ items, totals })
 }
 
 export async function POST(req: Request) {

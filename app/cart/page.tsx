@@ -3,16 +3,17 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { formatTL } from '@/utils/money'
-import { calcCartTotal } from '@/helpers/cartHelpers'
 
 export default function CartPage() {
   const [items, setItems] = useState<any[]>([])
+  const [totals, setTotals] = useState<any>(null)
   const [loaded, setLoaded] = useState(false)
 
   async function load() {
     const res = await fetch('/api/cart', { cache: 'no-store' })
     const data = await res.json()
     setItems(data.items || [])
+    setTotals(data.totals)
     setLoaded(true)
   }
 
@@ -44,8 +45,6 @@ export default function CartPage() {
         </p>
       </div>
     )
-
-  const totals = calcCartTotal(items)
 
   return (
     <div>

@@ -5,7 +5,7 @@ export function formatTL(amount: number): string {
 }
 
 export function round2(n: number) {
-  return Math.round(n * 100) / 100
+  return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
 export function toKurus(n: number) {

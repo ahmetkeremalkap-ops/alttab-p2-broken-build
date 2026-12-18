@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatTL } from '@/utils/money'
-import { calcCartTotal } from '@/helpers/cartHelpers'
 
 export default function CheckoutPage() {
   const router = useRouter()
   const [items, setItems] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
@@ -15,7 +15,10 @@ export default function CheckoutPage() {
   useEffect(() => {
     fetch('/api/cart', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setItems(d.items || []))
+      .then((d) => {
+        setItems(d.items || [])
+        setTotal(d.totals?.total || 0)
+      })
   }, [])
 
   async function submit(e: any) {
@@ -36,8 +39,6 @@ export default function CheckoutPage() {
     }
   }
 
-  const totals = calcCartTotal(items)
-
   if (status === 'done') {
     return <div className="alert ok">Siparişiniz alındı! Siparişlerim sayfasına yönlendiriliyorsunuz...</div>
   }
@@ -46,7 +47,7 @@ export default function CheckoutPage() {
     <div>
       <h1>Sipariş Oluştur</h1>
       <p>
-        {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(totals.total)}</strong>
+        {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(total)}</strong>
       </p>
       <form onSubmit={submit} className="card" style={{ display: 'grid', gap: 10, maxWidth: 400 }}>
         <label>
