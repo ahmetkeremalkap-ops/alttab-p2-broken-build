@@ -1,19 +1,15 @@
 import { NextResponse } from 'next/server'
-import prisma from '@/lib/db'
+import { searchProducts } from '@/lib/services/products'
+import { errorResponse } from '@/lib/errors'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
-  const q = (searchParams.get('q') || '').trim()
-
-  if (!q) {
-    const all = await prisma.product.findMany({ orderBy: { id: 'asc' } })
-    return NextResponse.json(all)
+  try {
+    const { searchParams } = new URL(req.url)
+    const products = await searchProducts(searchParams.get('q') || '')
+    return NextResponse.json(products)
+  } catch (err) {
+    return errorResponse(err, 'Arama yapılamadı.')
   }
-
-  const sql = `SELECT * FROM Product WHERE name LIKE '%${q}%' OR description LIKE '%${q}%' ORDER BY name`
-  const rows: any = await prisma.$queryRawUnsafe(sql)
-
-  return NextResponse.json(rows)
 }
