@@ -1,12 +1,14 @@
 import prisma from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { calculateTotals } from '@/lib/totals'
+import { getValidCoupon } from './coupons'
 import type { CartLine } from '@/utils/cart_cookie'
 
 export type CreateOrderInput = {
   name?: string
   email?: string
   cart: CartLine[]
+  couponCode?: string | null
 }
 
 export async function createOrder(input: CreateOrderInput) {
@@ -35,7 +37,9 @@ export async function createOrder(input: CreateOrderInput) {
     return { productId: p.id, name: p.name, price: p.price, quantity: c.quantity }
   })
 
-  const totals = calculateTotals(lines)
+  // Kupon sipariş anında tekrar doğrulanır; geçersizse sessizce düşürülmez, hata döner.
+  const coupon = input.couponCode ? await getValidCoupon(input.couponCode, calculateTotals(lines).subtotal) : null
+  const totals = calculateTotals(lines, { couponPercent: coupon?.percent })
 
   // Stok düşümü ve sipariş kaydı tek transaction'da.
   // Stok kontrolü ayrı bir okuma ile değil, koşullu UPDATE ile yapılır
@@ -67,6 +71,7 @@ export async function createOrder(input: CreateOrderInput) {
         customerId: customer.id,
         status: 'PENDING',
         ...totals,
+        couponCode: coupon?.code ?? null,
         items: {
           create: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.price })),
         },

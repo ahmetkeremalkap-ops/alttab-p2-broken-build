@@ -18,6 +18,6 @@ describe('GET /api/cart', () => {
 
     const data = await (await getCartRoute()).json()
 
-    expect(data.totals).toEqual({ subtotal: 1000, discount: 100, tax: 180, total: 1080 })
+    expect(data.totals).toEqual({ subtotal: 1000, discount: 100, couponDiscount: 0, tax: 180, total: 1080 })
   })
 })

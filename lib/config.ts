@@ -7,3 +7,4 @@ export const DEFAULT_CUSTOMER_ID = 1
 
 export const CART_COOKIE = 'cart'
 export const CUSTOMER_COOKIE = 'customerId'
+export const COUPON_COOKIE = 'coupon'

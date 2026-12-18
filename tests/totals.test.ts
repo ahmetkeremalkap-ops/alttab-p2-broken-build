@@ -7,13 +7,14 @@ describe('calculateTotals (tek hesaplama noktası)', () => {
       { price: 100, quantity: 2 },
       { price: 50, quantity: 1 },
     ])
-    expect(t).toEqual({ subtotal: 250, discount: 0, tax: 50, total: 300 })
+    expect(t).toEqual({ subtotal: 250, discount: 0, couponDiscount: 0, tax: 50, total: 300 })
   })
 
   it('tam 1000 TL lik siparişte %10 indirim uygulanır', () => {
     expect(calculateTotals([{ price: 1000, quantity: 1 }])).toEqual({
       subtotal: 1000,
       discount: 100,
+      couponDiscount: 0,
       tax: 180,
       total: 1080,
     })
@@ -27,7 +28,7 @@ describe('calculateTotals (tek hesaplama noktası)', () => {
 
   it('indirim KDV den önce uygulanır; KDV indirimli tutardan hesaplanır', () => {
     const t = calculateTotals([{ price: 1500, quantity: 1 }])
-    expect(t).toEqual({ subtotal: 1500, discount: 150, tax: 270, total: 1620 })
+    expect(t).toEqual({ subtotal: 1500, discount: 150, couponDiscount: 0, tax: 270, total: 1620 })
   })
 
   it('yuvarlama tutarlı: görünen satırların toplamı genel toplama eşit', () => {

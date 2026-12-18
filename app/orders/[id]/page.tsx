@@ -52,6 +52,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <span>-{formatTL(order.discount)}</span>
           </div>
         )}
+        {order.couponDiscount > 0 && (
+          <div>
+            <span>Kupon ({order.couponCode})</span>
+            <span>-{formatTL(order.couponDiscount)}</span>
+          </div>
+        )}
         <div>
           <span>KDV (%20)</span>
           <span>{formatTL(order.tax)}</span>

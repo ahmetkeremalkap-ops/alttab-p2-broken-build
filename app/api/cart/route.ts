@@ -1,19 +1,17 @@
 import { NextResponse } from 'next/server'
-import prisma from '@/lib/db'
+import { cookies } from 'next/headers'
 import { getCart, saveCart } from '@/lib/cart'
 import { addToCart } from '@/utils/cart_cookie'
-import { calculateTotals } from '@/lib/totals'
+import { getCartView } from '@/lib/services/cart'
+import { COUPON_COOKIE } from '@/lib/config'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   const lines = await getCart()
-  const products = await prisma.product.findMany({ where: { id: { in: lines.map((l) => l.productId) } } })
-  const items = lines
-    .map((l) => ({ ...l, product: products.find((p) => p.id === l.productId) }))
-    .filter((x) => x.product)
-  const totals = calculateTotals(items.map((i) => ({ price: i.product.price, quantity: i.quantity })))
-  return NextResponse.json({ items, totals })
+  const store = await cookies()
+  const view = await getCartView(lines, store.get(COUPON_COOKIE)?.value)
+  return NextResponse.json(view)
 }
 
 export async function POST(req: Request) {

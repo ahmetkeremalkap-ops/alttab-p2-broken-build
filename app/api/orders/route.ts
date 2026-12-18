@@ -4,7 +4,7 @@ import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { createOrder } from '@/lib/services/orders'
 import { errorResponse } from '@/lib/errors'
-import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import { COUPON_COOKIE, CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +24,14 @@ export async function POST(req: Request) {
     const body: any = await req.json().catch(() => ({}))
     const cart = await getCart()
 
-    const order = await createOrder({ name: body.name, email: body.email, cart })
+    const store = await cookies()
+    const couponCode = store.get(COUPON_COOKIE)?.value
+
+    const order = await createOrder({ name: body.name, email: body.email, cart, couponCode })
 
     // TODO: müşteriye e-posta gönder
     await saveCart([])
-    const store = await cookies()
+    store.delete(COUPON_COOKIE)
     store.set(CUSTOMER_COOKIE, String(order.customerId), { path: '/' })
 
     return NextResponse.json({ id: order.id, total: order.total }, { status: 201 })
