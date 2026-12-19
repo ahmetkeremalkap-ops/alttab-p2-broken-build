@@ -12,15 +12,17 @@ describe('computeOrderTotals', () => {
     expect(t.total).toBe(300)
   })
 
-  it('1000 TL lik siparişte indirim uygulanmaz', () => {
+  // Kural değişti (#10): indirim 1000 TL ve üzerinde, KDV'den önce uygulanır
+  it('1000 TL lik siparişte %10 indirim uygulanır', () => {
     const t = computeOrderTotals([{ price: 1000, quantity: 1 }])
-    expect(t.discount).toBe(0)
-    expect(t.total).toBe(1200)
+    expect(t.discount).toBe(100)
+    expect(t.total).toBe(1080)
   })
 
-  it('1000 TL üzeri siparişte %10 indirim uygulanır', () => {
+  it('1000 TL üzeri siparişte indirim KDV den önce uygulanır', () => {
     const t = computeOrderTotals([{ price: 1500, quantity: 1 }])
-    expect(t.discount).toBe(180)
+    expect(t.discount).toBe(150)
+    expect(t.tax).toBe(270)
     expect(t.total).toBe(1620)
   })
 })
