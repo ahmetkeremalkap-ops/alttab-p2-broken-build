@@ -1,57 +1,75 @@
 DUKKAN - gelistirici notlari
 ============================
-son guncelleme: 2023-04 (Kaan)
+son guncelleme: 2026-12
 
 Kurulum
 -------
-  npm install
-  npx prisma migrate dev
-  npx prisma db seed
+  npm install              (postinstall: prisma generate)
+  cp .env.example .env     ADMIN_PASSWORD ve SESSION_SECRET'i doldurun
+  npm run setup            veritabanini olusturur + ornek veri yukler
+                           (DIKKAT: mevcut verileri siler)
   npm run dev   -> http://localhost:3000
 
-Admin sifresi icin Burak'a sor.
+Admin paneli: /admin, sifre .env'deki ADMIN_PASSWORD.
+
+
+Komutlar
+--------
+  npm run dev      gelistirme sunucusu
+  npm test         testler (prisma/test.db uzerinde calisir, dev.db'ye dokunmaz)
+  npm run build    uretim derlemesi (tip kontrolu dahil)
+  npm run setup    prisma db push + seed
+  npm run db:push  yalnizca semayi uygular (migration klasoru yok)
+
+PR'dan once npm test ve npm run build temiz olmali.
 
 
 Mimari (kisaca)
 ---------------
 - Next.js App Router + Prisma (SQLite). Tek repo, ayri backend yok.
 
-- FIYAT HESAPLAMA: sepet, siparis ve fatura tutarlari TEK YERDEN,
-  lib/pricing.ts -> calculateTotal() uzerinden hesaplanir.
-  Baska yerde toplam hesaplamayin, KDV ve indirim kurallari orada.
-  Kupon icin applyCoupon() da hazir, sadece UI'a baglanmasi lazim.
+- FIYAT HESAPLAMA: sepet, checkout ve siparis tutarlari TEK YERDEN,
+  lib/pricing.ts -> calculateTotals() uzerinden hesaplanir.
+  Kural: 1000 TL ve uzeri sepette %10 hacim indirimi, sonra indirimli
+  tutara %20 KDV. Oranlar lib/config.ts'te. Baska yerde toplam
+  hesaplamayin. Siparis detayi kayitli tutarlari gosterir.
 
-- KDV %18. Hacim indirimi pricing.ts icinde tanimli.
-
-- Sepet client tarafinda localStorage'da tutulur ("cart" key).
+- Sepet sunucu tarafinda "cart" cerezinde tutulur (lib/cart.ts).
 
 - Checkout akisi:
-    /cart  ->  POST /api/checkout  ->  siparis olusur, stok duser
-  Stok dusumu siparis kaydiyla ayni transaction icinde yapilir,
-  yani eszamanli siparislerde stok eksiye dusmez.
+    /cart -> /checkout -> POST /api/orders (lib/orders.ts -> placeOrder)
+  Musteri, stok dusumu ve siparis tek Prisma transaction'inda yazilir;
+  stok kosullu decrement ile duser, eszamanli sipariste eksiye inmez.
+  Hatalar: 400 (gecersiz girdi), 409 (yetersiz stok), 500 (beklenmeyen).
 
-- Arama: /api/search, Prisma findMany + contains ile.
+- Musteri kimligi: SESSION_SECRET ile imzali, httpOnly "customerId"
+  cerezi (lib/customer-session.ts). Siparis listesi, detayi ve iptal
+  ucu yalnizca siparisin sahibine calisir. Uyelik sistemi yok.
 
-- Admin: /admin sayfasi ve /api/admin/* endpointleri middleware.ts
-  ile korunuyor, login olmadan erisilemez.
+- Arama: /api/search -> lib/search.ts, Prisma findMany + contains.
+  SQLite LIKE yalnizca ASCII harflerde buyuk/kucuk harf duyarsiz;
+  Turkce harflerde (C/c, S/s, I/i...) duyarli.
 
-- Siparis iptali: v0.4'te gelecek.
+- Admin: /admin ve /api/admin/* sunucu tarafinda korunur
+  (lib/admin-auth.ts). Giriste 8 saatlik, imzali, httpOnly oturum
+  cerezi verilir. ADMIN_PASSWORD bos ise giris kapalidir.
+
+- Siparis iptali: POST /api/orders/[id]/cancel yalnizca sahiplik
+  kontrolu yapar; iptal kurallari ve stok iadesi henuz yok.
 
 Klasorler
 ---------
   app/        sayfalar + api route'lari
-  lib/        db, pricing, config
-  utils/      kucuk yardimcilar
+  lib/        db, config, pricing, orders, search, oturumlar
+  utils/      kucuk yardimcilar (para, sepet cerezi, siparis etiketleri)
+  helpers/    sepet ve tarih yardimcilari
   components/ UI
-
-Testler
--------
-  npm test   (hepsi yesil olmali, PR'dan once calistirin!)
+  tests/      vitest testleri (tests/setup/db.ts test veritabanini kurar)
 
 Yapilacaklar
 ------------
-  [ ] kupon kodu (Coupon tablosu hazir)
-  [ ] siparis iptali + stok iadesi
+  [ ] kupon kodu (Coupon tablosu hazir, hicbir yere bagli degil)
+  [ ] siparis iptali kurallari + stok iadesi
   [ ] aramada kategori filtresi
   [ ] admin: dusuk stok uyarisi
-  [ ] checkout'ta duzgun hata mesajlari
+  [ ] checkout ekraninda duzgun hata mesajlari (API dogru hata donuyor)
