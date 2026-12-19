@@ -24,3 +24,7 @@ export function addToCart(lines: CartLine[], productId: number, quantity: number
   }
   return [...lines, { productId, quantity }]
 }
+
+export function isPositiveInt(n: unknown): n is number {
+  return Number.isInteger(n) && (n as number) > 0
+}

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
-import { addToCart } from '@/utils/cart_cookie'
+import { addToCart, isPositiveInt } from '@/utils/cart_cookie'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,20 +14,28 @@ export async function GET() {
   return NextResponse.json({ items })
 }
 
+const invalid = (error: string) => NextResponse.json({ error }, { status: 400 })
+
 export async function POST(req: Request) {
-  const body: any = await req.json()
+  const body: any = await req.json().catch(() => ({}))
   const productId = Number(body.productId)
-  const quantity = Number(body.quantity || 1)
+  const quantity = Number(body.quantity ?? 1)
+  if (!isPositiveInt(productId)) return invalid('Geçersiz ürün')
+  if (!isPositiveInt(quantity)) return invalid('Adet 1 veya daha fazla bir tam sayı olmalı')
   const lines = await getCart()
   await saveCart(addToCart(lines, productId, quantity))
   return NextResponse.json({ ok: true })
 }
 
 export async function PATCH(req: Request) {
-  const body: any = await req.json()
+  const body: any = await req.json().catch(() => ({}))
+  const productId = Number(body.productId)
+  const quantity = Number(body.quantity)
+  if (!isPositiveInt(productId)) return invalid('Geçersiz ürün')
+  if (!Number.isInteger(quantity) || quantity < 0) return invalid('Adet 0 veya daha fazla bir tam sayı olmalı')
   let lines = await getCart()
   lines = lines
-    .map((l) => (l.productId === Number(body.productId) ? { ...l, quantity: Number(body.quantity) } : l))
+    .map((l) => (l.productId === productId ? { ...l, quantity } : l))
     .filter((l) => l.quantity > 0)
   await saveCart(lines)
   return NextResponse.json({ ok: true })
