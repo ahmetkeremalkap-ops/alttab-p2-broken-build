@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { OrderError, placeOrder } from '@/lib/orders'
-import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import { getCustomerId, isCustomerSessionConfigured, setCustomerCookie } from '@/lib/customer-session'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const store = await cookies()
-  const customerId = Number(store.get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  const customerId = await getCustomerId()
+  if (!customerId) return NextResponse.json([])
   const orders = await prisma.order.findMany({
     where: { customerId },
     include: { items: true },
@@ -24,13 +23,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Geçersiz istek' }, { status: 400 })
   }
 
+  if (!isCustomerSessionConfigured()) {
+    console.error('SESSION_SECRET tanımlı değil; sipariş alınamıyor')
+    return NextResponse.json({ error: 'Sipariş şu anda alınamıyor' }, { status: 500 })
+  }
+
   try {
     const order = await placeOrder(prisma, await getCart(), body)
 
     // TODO: müşteriye e-posta gönder
     await saveCart([])
-    const store = await cookies()
-    store.set(CUSTOMER_COOKIE, String(order.customerId), { path: '/' })
+    await setCustomerCookie(order.customerId)
 
     return NextResponse.json({ id: order.id, total: order.total })
   } catch (err) {

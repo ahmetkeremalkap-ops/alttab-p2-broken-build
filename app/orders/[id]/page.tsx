@@ -3,15 +3,22 @@ import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
 import { formatDate } from '@/helpers/date_helpers'
+import { getCustomerId } from '@/lib/customer-session'
 
 export const dynamic = 'force-dynamic'
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const order = await prisma.order.findUnique({
-    where: { id: Number(id) },
-    include: { items: { include: { product: true } }, customer: true },
-  })
+  const customerId = await getCustomerId()
+  const orderId = Number(id)
+  // Başkasının siparişi de 404: siparişin var olduğu bile sızmasın
+  const order =
+    customerId && Number.isInteger(orderId)
+      ? await prisma.order.findFirst({
+          where: { id: orderId, customerId },
+          include: { items: { include: { product: true } }, customer: true },
+        })
+      : null
   if (!order) notFound()
 
   return (
